@@ -19,17 +19,22 @@ def main():
     if not shutil.which("ffmpeg"):
         sys.exit("ffmpeg not found. Install it first: https://ffmpeg.org/download.html")
     W, H = 1080, 1920
-    bot_h = H - a.top_height - a.divider
-    if bot_h <= 0:
-        sys.exit("top-height + divider must be less than 1920")
-    fc = (f"[0:v]scale={W}:{a.top_height}:force_original_aspect_ratio=increase,"
-          f"crop={W}:{a.top_height},setsar=1[top];"
+    if a.top_height < 16 or a.divider < 0:
+        sys.exit("--top-height must be at least 16 and --divider cannot be negative")
+    # x264/yuv420 needs even panel heights; nudge odd values down by 1px
+    top_h = a.top_height - a.top_height % 2
+    divider = a.divider - a.divider % 2
+    bot_h = H - top_h - divider
+    if bot_h < 16:
+        sys.exit("top-height + divider must leave at least 16px for the bottom panel")
+    fc = (f"[0:v]scale={W}:{top_h}:force_original_aspect_ratio=increase,"
+          f"crop={W}:{top_h},setsar=1[top];"
           f"[1:v]scale={W}:{bot_h}:force_original_aspect_ratio=increase,"
           f"crop={W}:{bot_h},setsar=1[bot];"
-          f"color=black:s={W}x{a.divider}[div];"
-          f"[top][div][bot]vstack=inputs=3,fps=30[v]")
+          + (f"color=black:s={W}x{divider}[div];[top][div][bot]vstack=inputs=3:shortest=1,fps=30[v]"
+             if divider else "[top][bot]vstack=inputs=2:shortest=1,fps=30[v]"))
     cmd = ["ffmpeg","-y","-i",a.top,"-stream_loop","-1","-i",a.bottom,
-           "-filter_complex",fc,"-map","[v]","-map","0:a",
+           "-filter_complex",fc,"-map","[v]","-map","0:a?",
            "-c:v","libx264","-preset",a.preset,"-crf",str(a.crf),
            "-c:a","aac","-shortest","-movflags","+faststart",a.output]
     print("Running:", " ".join(cmd))
