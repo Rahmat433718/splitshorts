@@ -36,3 +36,7 @@ Output is always 1080x1920, 30fps, H.264 + AAC, ready to upload.
 ## License
 
 MIT
+
+## Demo
+
+![SplitShorts demo](demo.gif)
